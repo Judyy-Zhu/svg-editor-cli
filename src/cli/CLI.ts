@@ -15,6 +15,7 @@ import { SVGParser } from '../io/SVGParser';
 import { SVGSerializer } from '../io/SVGSerializer';
 import { Group } from '../core/Group';
 import { Shape } from '../core/Shape';
+import { PluginRegistry } from '../plugin/registry/PluginRegistry';
 
 export class CLI {
   private document?: Document;
@@ -22,7 +23,7 @@ export class CLI {
   private parser: CommandParser = new CommandParser();
   private rl: readline.Interface;
 
-  constructor() {
+  constructor(private registry: PluginRegistry) {
     this.rl = readline.createInterface({
       input: process.stdin,
       output: process.stdout,
@@ -58,6 +59,7 @@ export class CLI {
   }
 
   private executeCommand(command: string, args: string[]): string {
+    // 内置命令
     switch (command) {
       case 'init':
         return this.handleInit(args);
@@ -97,9 +99,25 @@ export class CLI {
         return this.handleRedo();
       case 'help':
         return this.handleHelp();
-      default:
-        throw new Error(`unknown command: ${command}`);
     }
+
+    // 插件命令
+    const provider = this.registry.getCommandProvider(command);
+    if (provider) {
+      const context = {
+        document: this.document,
+        history: this.history
+      };
+      const cmd = provider.createCommand(args, context);
+      if (!cmd) {
+        throw new Error(`invalid arguments for command: ${command}`);
+      }
+      // 插件命令直接执行，不进入 undo 栈
+      // 如果需要支持可撤销的插件命令，可以在这里添加逻辑
+      return cmd.execute();
+    }
+
+    throw new Error(`unknown command: ${command}`);
   }
 
   private checkDocument(): void {
@@ -122,11 +140,14 @@ export class CLI {
       throw new Error('missing file path');
     }
 
-    const parser = new SVGParser();
+    const parser = new SVGParser(this.registry);
     const { document, warnings } = parser.parse(args[0]);
 
     this.document = document;
     this.history.disable();
+
+    // 通知装饰器文档已加载
+    this.notifyDecorators({ type: 'load' });
 
     let result = `read ${args[0]} (${document.countElements()} elements)`;
     if (warnings.length > 0) {
@@ -152,6 +173,10 @@ export class CLI {
     this.document!.filePath = filePath;
 
     this.history.disable();
+
+    // 通知装饰器文档已保存
+    this.notifyDecorators({ type: 'save' });
+
     return `saved to ${filePath} (${this.document!.countElements()} elements)`;
   }
 
@@ -199,8 +224,13 @@ export class CLI {
       return isNaN(num) ? p : num;
     });
 
-    const command = new CreateCommand(this.document!, type, id, parsedParams, containerId);
-    return this.history.execute(command);
+    const command = new CreateCommand(this.document!, type, id, parsedParams, this.registry, containerId);
+    const result = this.history.execute(command);
+
+    // 通知装饰器文档已编辑
+    this.notifyDecorators({ type: 'edit' });
+
+    return result;
   }
 
   private handleDelete(args: string[]): string {
@@ -256,8 +286,13 @@ export class CLI {
       throw new Error('usage: set <id> <attr> <value>');
     }
 
-    const command = new SetCommand(this.document!, args[0], args[1], args[2]);
-    return this.history.execute(command);
+    const command = new SetCommand(this.document!, args[0], args[1], args[2], this.registry);
+    const result = this.history.execute(command);
+
+    // 通知装饰器文档已编辑
+    this.notifyDecorators({ type: 'edit' });
+
+    return result;
   }
 
   private handleGroup(args: string[]): string {
@@ -349,6 +384,16 @@ export class CLI {
       line = indent + this.formatShapeInfo(shape);
     }
 
+    // 应用装饰器
+    const decorators = this.registry.getTreeDecorators();
+    const context = { document: this.document! };
+    for (const decorator of decorators) {
+      const decoration = decorator.decorate(shape, context);
+      if (decoration) {
+        line += decoration;
+      }
+    }
+
     if (shape.isContainer()) {
       const group = shape as Group;
       const children = group.children.map(child =>
@@ -433,7 +478,7 @@ export class CLI {
   }
 
   private handleHelp(): string {
-    return `
+    let help = `
 SVG Editor Commands:
 
 Document:
@@ -464,7 +509,29 @@ Display:
 Undo/Redo:
   undo                      - Undo last command
   redo                      - Redo last undone command
-  help                      - Show this help
-    `.trim();
+  help                      - Show this help`;
+
+    // 添加插件命令
+    const pluginCommands = this.registry.getAllCommandProviders();
+    if (pluginCommands.length > 0) {
+      help += '\n\nPlugin Commands:';
+      for (const provider of pluginCommands) {
+        help += '\n  ' + provider.getHelpText();
+      }
+    }
+
+    return help.trim();
+  }
+
+  /**
+   * 通知所有装饰器文档状态变化
+   */
+  private notifyDecorators(event: { type: 'edit' | 'save' | 'load' }): void {
+    const decorators = this.registry.getTreeDecorators();
+    for (const decorator of decorators) {
+      if (decorator.onDocumentChange) {
+        decorator.onDocumentChange(event);
+      }
+    }
   }
 }
