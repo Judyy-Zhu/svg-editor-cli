@@ -1,12 +1,7 @@
 import { Command } from './Command';
 import { Document } from '../core/Document';
 import { Shape } from '../core/Shape';
-import { Rect } from '../core/Rect';
-import { Circle } from '../core/Circle';
-import { Ellipse } from '../core/Ellipse';
-import { Line } from '../core/Line';
-import { Text } from '../core/Text';
-import { Group } from '../core/Group';
+import { PluginRegistry } from '../plugin/registry/PluginRegistry';
 
 export class CreateCommand implements Command {
   private shape?: Shape;
@@ -16,6 +11,7 @@ export class CreateCommand implements Command {
     private type: string,
     private id: string,
     private params: any[],
+    private registry: PluginRegistry,
     private containerId?: string
   ) {}
 
@@ -33,32 +29,12 @@ export class CreateCommand implements Command {
   }
 
   private createShape(): Shape {
-    switch (this.type) {
-      case 'rect': {
-        const [x, y, w, h, fill] = this.params;
-        return new Rect(this.id, x, y, w, h, fill);
-      }
-      case 'circle': {
-        const [cx, cy, r, fill] = this.params;
-        return new Circle(this.id, cx, cy, r, fill);
-      }
-      case 'ellipse': {
-        const [cx, cy, rx, ry, fill] = this.params;
-        return new Ellipse(this.id, cx, cy, rx, ry, fill);
-      }
-      case 'line': {
-        const [x1, y1, x2, y2, stroke] = this.params;
-        return new Line(this.id, x1, y1, x2, y2, stroke);
-      }
-      case 'text': {
-        const [x, y, content] = this.params;
-        return new Text(this.id, x, y, content);
-      }
-      case 'g': {
-        return new Group(this.id);
-      }
-      default:
-        throw new Error(`unknown shape type: ${this.type} (is the plugin loaded?)`);
+    const provider = this.registry.getShapeProvider(this.type);
+
+    if (!provider) {
+      throw new Error(`unknown shape type: ${this.type} (is the plugin loaded?)`);
     }
+
+    return provider.createShape(this.id, this.params);
   }
 }

@@ -1,17 +1,15 @@
 import * as fs from 'fs';
 import { parseString } from 'xml2js';
 import { Document } from '../core/Document';
-import { Rect } from '../core/Rect';
-import { Circle } from '../core/Circle';
-import { Ellipse } from '../core/Ellipse';
-import { Line } from '../core/Line';
-import { Text } from '../core/Text';
 import { Group } from '../core/Group';
 import { Shape } from '../core/Shape';
+import { PluginRegistry } from '../plugin/registry/PluginRegistry';
 
 export class SVGParser {
   private warnings: string[] = [];
   private idCounter: Map<string, number> = new Map();
+
+  constructor(private registry: PluginRegistry) {}
 
   parse(filePath: string): { document: Document, warnings: string[] } {
     this.warnings = [];
@@ -66,88 +64,43 @@ export class SVGParser {
     }
 
     try {
-      switch (tag) {
-        case 'rect': {
-          return new Rect(
-            id,
-            parseFloat(attrs.x || '0'),
-            parseFloat(attrs.y || '0'),
-            parseFloat(attrs.width || '0'),
-            parseFloat(attrs.height || '0'),
-            attrs.fill,
-            attrs.stroke,
-            attrs['stroke-width'] ? parseFloat(attrs['stroke-width']) : undefined
-          );
-        }
-        case 'circle': {
-          return new Circle(
-            id,
-            parseFloat(attrs.cx || '0'),
-            parseFloat(attrs.cy || '0'),
-            parseFloat(attrs.r || '0'),
-            attrs.fill,
-            attrs.stroke,
-            attrs['stroke-width'] ? parseFloat(attrs['stroke-width']) : undefined
-          );
-        }
-        case 'ellipse': {
-          return new Ellipse(
-            id,
-            parseFloat(attrs.cx || '0'),
-            parseFloat(attrs.cy || '0'),
-            parseFloat(attrs.rx || '0'),
-            parseFloat(attrs.ry || '0'),
-            attrs.fill,
-            attrs.stroke,
-            attrs['stroke-width'] ? parseFloat(attrs['stroke-width']) : undefined
-          );
-        }
-        case 'line': {
-          return new Line(
-            id,
-            parseFloat(attrs.x1 || '0'),
-            parseFloat(attrs.y1 || '0'),
-            parseFloat(attrs.x2 || '0'),
-            parseFloat(attrs.y2 || '0'),
-            attrs.stroke,
-            attrs['stroke-width'] ? parseFloat(attrs['stroke-width']) : undefined
-          );
-        }
-        case 'text': {
-          const content = elem._ || '';
-          return new Text(
-            id,
-            parseFloat(attrs.x || '0'),
-            parseFloat(attrs.y || '0'),
-            content,
-            attrs.fill,
-            attrs.stroke,
-            attrs['stroke-width'] ? parseFloat(attrs['stroke-width']) : undefined
-          );
-        }
-        case 'g': {
-          const group = new Group(id);
+      // 尝试所有注册的 ShapeProvider
+      const providers = this.registry.getAllShapeProviders();
 
-          // 递归解析子元素
-          for (const childTag in elem) {
-            if (childTag !== '$' && childTag !== '_') {
-              const children = elem[childTag];
-              if (Array.isArray(children)) {
-                for (const child of children) {
-                  const childShape = this.parseElement(childTag, child, group);
-                  if (childShape) {
-                    group.addChild(childShape);
+      for (const provider of providers) {
+        if (provider.getShapeType() === tag && provider.canParse(elem)) {
+          const shape = provider.parseFromSVG(elem, id);
+
+          if (!shape) {
+            continue;
+          }
+
+          // 如果是容器（Group 或其他容器类型），需要递归解析子元素
+          if (shape.isContainer()) {
+            const group = shape as Group;
+
+            // 递归解析子元素
+            for (const childTag in elem) {
+              if (childTag !== '$' && childTag !== '_') {
+                const children = elem[childTag];
+                if (Array.isArray(children)) {
+                  for (const child of children) {
+                    const childShape = this.parseElement(childTag, child, group);
+                    if (childShape) {
+                      group.addChild(childShape);
+                    }
                   }
                 }
               }
             }
           }
 
-          return group;
+          return shape;
         }
-        default:
-          return null;
       }
+
+      // 没有找到合适的 provider
+      return null;
     } catch (error) {
       this.warnings.push(`failed to parse <${tag}> with id ${id}: ${error}`);
       return null;
