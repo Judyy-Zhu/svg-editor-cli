@@ -154,7 +154,10 @@ export class SvgOutlineProvider implements vscode.TreeDataProvider<OutlineItem> 
    * 刷新大纲视图
    */
   async refresh(uri?: vscode.Uri): Promise<void> {
+    console.log('[SVG Outline] refresh called with uri:', uri?.fsPath);
+
     if (!uri || !uri.fsPath.endsWith('.svg')) {
+      console.log('[SVG Outline] No valid SVG file, clearing outline');
       this.currentRoot = null;
       this._onDidChangeTreeData.fire();
       return;
@@ -163,10 +166,18 @@ export class SvgOutlineProvider implements vscode.TreeDataProvider<OutlineItem> 
     try {
       // 读取并解析 SVG 文件
       const content = fs.readFileSync(uri.fsPath, 'utf-8');
+      console.log('[SVG Outline] File read, length:', content.length);
+
       this.currentRoot = await SvgParser.parse(content);
+      console.log('[SVG Outline] Parsed result:', this.currentRoot ? 'success' : 'null');
+
+      if (this.currentRoot) {
+        console.log('[SVG Outline] Root type:', this.currentRoot.type, 'children:', this.currentRoot.children.length);
+      }
+
       this._onDidChangeTreeData.fire();
     } catch (error) {
-      console.error('Failed to parse SVG for outline:', error);
+      console.error('[SVG Outline] Failed to parse SVG for outline:', error);
       this.currentRoot = null;
       this._onDidChangeTreeData.fire();
     }
