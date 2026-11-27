@@ -1,0 +1,24 @@
+{
+  "plugins": [
+    {
+      "module": "./dist/plugins/shapes/BuiltinShapesPlugin",
+      "enabled": true
+    },
+    {
+      "module": "./dist/plugins/commands/StatsPlugin",
+      "enabled": true
+    },
+    {
+      "module": "./dist/plugins/commands/DirPlugin",
+      "enabled": true
+    },
+    {
+      "module": "./dist/plugins/shapes/box/BoxPlugin",
+      "enabled": true
+    },
+    {
+      "module": "./dist/plugins/decorators/TreeDecoratorsPlugin",
+      "enabled": true
+    }
+  ]
+}
