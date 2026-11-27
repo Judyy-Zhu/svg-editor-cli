@@ -184,14 +184,9 @@ export class PluginRegistry implements PluginContext {
   }
 
   /**
-   * 清空所有注册（主要用于测试）
+   * 获取事务中待提交的注册
    */
-  clear(): void {
-    this.shapeProviders.clear();
-    this.commandProviders.clear();
-    this.treeDecorators = [];
-    this.attributeHandlers = [];
-    this.pendingRegistrations = [];
-    this.inTransaction = false;
+  getPendingRegistrations(): { category: string; name: string }[] {
+    return this.pendingRegistrations.map(r => ({ category: r.category, name: r.name }));
   }
 }

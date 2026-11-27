@@ -1,0 +1,8 @@
+init 800 600
+create rect r1 10 10 100 50 red
+create circle c1 200 100 30 blue
+create box b1 300 100 150 80 "Start"
+tree
+stats
+set b1 fill green
+tree

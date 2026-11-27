@@ -69,12 +69,8 @@ export class PluginLoader {
       return;
     }
 
-    // 3. 读取插件清单
+    // 3. 读取插件清单（可选）
     const manifest = this.loadManifest(modulePath);
-    if (!manifest) {
-      console.error(`error: plugin has no manifest: ${config.module}`);
-      return;
-    }
 
     // 4. 开始事务
     this.registry.beginTransaction();
@@ -84,16 +80,18 @@ export class PluginLoader {
       activate(this.registry);
     } catch (error: any) {
       this.registry.rollbackTransaction();
-      console.error(`error: plugin failed to activate: ${manifest.name} (${error.message})`);
+      console.error(`error: plugin failed to activate: ${config.module} (${error.message})`);
       return;
     }
 
-    // 6. 验证清单一致性
-    const validation = this.validateManifest(manifest);
-    if (!validation.valid) {
-      this.registry.rollbackTransaction();
-      console.error(`error: plugin manifest mismatch: ${manifest.name} (${validation.message})`);
-      return;
+    // 6. 验证清单一致性（如果有清单）
+    if (manifest && manifest.contributes) {
+      const validation = this.validateManifest(manifest);
+      if (!validation.valid) {
+        this.registry.rollbackTransaction();
+        console.error(`error: plugin manifest mismatch: ${manifest.name} (${validation.message})`);
+        return;
+      }
     }
 
     // 7. 提交事务
@@ -142,25 +140,40 @@ export class PluginLoader {
   private validateManifest(manifest: PluginManifest): { valid: boolean; message?: string } {
     const contributes = manifest.contributes || {};
 
-    // 获取实际注册的内容
-    const registered = {
-      shapes: this.registry.getAllShapeProviders().map(p => p.getShapeType()),
-      commands: this.registry.getAllCommandProviders().map(p => p.getCommandName()),
-      decorators: this.registry.getTreeDecorators().map(d => d.getName()),
-      attributes: this.registry.getAttributeHandlers().map(h => h.getName())
+    // 获取事务中实际注册的内容
+    const pending = this.registry.getPendingRegistrations();
+    const registered: Record<string, Set<string>> = {
+      shapes: new Set(),
+      commands: new Set(),
+      decorators: new Set(),
+      attributes: new Set()
     };
+
+    for (const item of pending) {
+      registered[item.category]?.add(item.name);
+    }
 
     // 比较声明和实际注册
     for (const category of ['shapes', 'commands', 'decorators', 'attributes'] as const) {
       const declared = new Set(contributes[category] || []);
-      const actual = new Set(registered[category]);
+      const actual = registered[category] || new Set();
 
-      // 检查是否一致（实际注册应该包含所有声明的）
+      // 检查声明的是否都被注册了
+      const declaredArray = Array.from(declared);
+      const actualArray = Array.from(actual);
+
+      if (declaredArray.length !== actualArray.length) {
+        return {
+          valid: false,
+          message: `declared: ${declaredArray.join(', ') || 'none'}, registered: ${actualArray.join(', ') || 'none'}`
+        };
+      }
+
       for (const item of declared) {
         if (!actual.has(item)) {
           return {
             valid: false,
-            message: `declared: ${Array.from(declared).join(', ')}, registered: ${Array.from(actual).join(', ')}`
+            message: `declared: ${declaredArray.join(', ')}, registered: ${actualArray.join(', ')}`
           };
         }
       }
