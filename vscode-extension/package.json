@@ -11,8 +11,7 @@
     "Other"
   ],
   "activationEvents": [
-    "onLanguage:xml",
-    "workspaceContains:**/*.svg"
+    "*"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -20,8 +19,7 @@
       "explorer": [
         {
           "id": "svgOutline",
-          "name": "SVG Outline",
-          "when": "resourceExtname == .svg"
+          "name": "SVG Outline"
         }
       ]
     }
