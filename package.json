@@ -6,16 +6,22 @@
   "scripts": {
     "build": "tsc",
     "cli": "node dist/main.js",
-    "start": "npm run build && npm run cli"
+    "start": "npm run build && npm run cli",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
+    "@types/jest": "^30.0.0",
     "@types/node": "^26.6.5",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
-    "typescript": "^7.0.2"
+    "typescript": "^5.7.2"
   },
   "dependencies": {
     "@types/xml2js": "^0.4.14",
