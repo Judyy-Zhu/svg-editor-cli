@@ -4,3 +4,4 @@ dist/
 .DS_Store
 *.swp
 *.svg
+!examples/*.svg

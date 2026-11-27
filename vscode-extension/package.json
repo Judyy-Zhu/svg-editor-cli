@@ -1,0 +1,42 @@
+{
+  "name": "svg-editor-extension",
+  "displayName": "SVG Editor Extension",
+  "description": "SVG file decoration and outline view for SVG Editor",
+  "version": "1.0.0",
+  "publisher": "svg-editor",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:xml",
+    "workspaceContains:**/*.svg"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "svgOutline",
+          "name": "SVG Outline",
+          "when": "resourceExtname == .svg"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.80.0",
+    "typescript": "^5.7.2"
+  },
+  "dependencies": {
+    "xml2js": "^0.6.2"
+  }
+}
