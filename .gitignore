@@ -1,7 +1,27 @@
+# Dependencies, generated output, and editor files
 node_modules/
 dist/
+coverage/
+.nyc_output/
+/vscode-extension/out/
+/vscode-extension/vscode-extension
+*.vsix
+*.tsbuildinfo
 *.log
+*.tmp
 .DS_Store
 *.swp
+*.swo
+*~
+
+# Exported SVGs and local delivery files
 *.svg
-!examples/*.svg
+!/examples/**/*.svg
+/phase2/*.pdf
+
+# Superseded notes and temporary screenshots
+/PHASE2_PROGRESS.md
+/phase2/SUBMISSION.md
+/phase2/2.png
+/phase2/3.png
+/phase2/Weixin Image_20261127152430_3516_1.png
